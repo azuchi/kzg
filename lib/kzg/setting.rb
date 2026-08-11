@@ -36,13 +36,12 @@ module KZG
       yg = y.value.zero? ? BLS::PointG1::ZERO : BLS::PointG1::BASE * y
 
       # e([commitment - y]^(-1), [1]) * e([proof],  [s - x]) = 1
-      lhs =
-        BLS.pairing(
-          (commit_point - yg).negate,
-          BLS::PointG2::BASE,
-          with_final_exp: false
-        )
-      rhs = BLS.pairing(proof, g2_points[1] - xg2, with_final_exp: false)
+      # partial_pairing rather than pairing: a proof at infinity, or a commitment that
+      # cancels with [y], is a degenerate input a verifier can be handed and has to come out
+      # as false rather than as a BLS::PairingError. e(O, Q) = e(P, O) = 1 leaves the
+      # equation above intact.
+      lhs = BLS.partial_pairing((commit_point - yg).negate, BLS::PointG2::BASE)
+      rhs = BLS.partial_pairing(proof, g2_points[1] - xg2)
       exp = (lhs * rhs).final_exponentiate
       exp == BLS::Fp12::ONE
     end
@@ -55,18 +54,19 @@ module KZG
     def valid_multi_proof?(commit_point, proof, x, y)
       x = x.map { |v| v.is_a?(BLS::Fr) ? v.value : v }
       y = y.map { |v| v.is_a?(BLS::Fr) ? v.value : v }
+      # Interpolation through a repeated x is undefined, and lagrange_interpolate raises on
+      # it. The x here comes from whoever the proof is being verified for, so a repeat has to
+      # be reported as a failed proof instead of letting the exception escape. Compared after
+      # reduction, since x and x + BLS::Curve::R are the same field element.
+      return false if x.map { |v| BLS::Fr.new(v).value }.uniq.length < x.length
+
       # compute i(x)
       i_poly = Polynomial.lagrange_interpolate(x, y)
       # compute z(x)
       z_poly = Polynomial.zero_poly(x)
       # e([commitment - interpolation_polynomial(s)]^(-1), [1]) * e([proof],  [s^n - x^n]) = 1
       is = Commitment.new(self, i_poly).value
-      lhs =
-        BLS.pairing(
-          (commit_point - is).negate,
-          BLS::PointG2::BASE,
-          with_final_exp: false
-        )
+      lhs = BLS.partial_pairing((commit_point - is).negate, BLS::PointG2::BASE)
       z_commit =
         z_poly
           .coeffs
@@ -75,7 +75,7 @@ module KZG
             c.value.zero? ? BLS::PointG2::ZERO : g2_points[i] * c
           end
           .inject(&:+)
-      rhs = BLS.pairing(proof, z_commit, with_final_exp: false)
+      rhs = BLS.partial_pairing(proof, z_commit)
       exp = (lhs * rhs).final_exponentiate
       exp == BLS::Fp12::ONE
     end

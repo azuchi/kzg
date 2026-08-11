@@ -12,13 +12,22 @@ module KZG
     end
 
     # Create polynomial using lagrange interpolation using (x, y) list.
-    # @param [Array(Integer)] x The array of x coordinate.
+    # @param [Array(Integer)] x The array of x coordinate. Must not contain the same value
+    # twice: no polynomial passes through two different y at one x, and one that repeats an
+    # (x, y) pair is under-determined either way.
     # @param [Array(Integer)] y The array of y coordinate.
     # @return [KZG::Polynomial]
+    # @raise [KZG::Error] Occur when x contains a duplicate value.
     def self.lagrange_interpolate(x, y)
       n = x.length
       x = x.map { |i| i.is_a?(BLS::Fr) ? i : BLS::Fr.new(i) }
       y = y.map { |i| i.is_a?(BLS::Fr) ? i : BLS::Fr.new(i) }
+      # The product below runs over the differences between x[i] and every other x, so a
+      # repeat makes it zero and the division by it undefined. Caught here rather than left
+      # to BLS::Fr#invert so that it reads as the input error it is.
+      if x.map(&:value).uniq.length < n
+        raise KZG::Error, "x contains duplicate value."
+      end
       coeffs = Array.new(n, BLS::Fr::ZERO)
       n.times do |i|
         prod = BLS::Fr::ONE

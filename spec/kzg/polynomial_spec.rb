@@ -80,6 +80,24 @@ RSpec.describe KZG::Polynomial do
     end
   end
 
+  describe ".lagrange_interpolate" do
+    it "rejects a duplicate x" do
+      x = [1, 1]
+      expect { described_class.lagrange_interpolate(x, [2, 2]) }.to raise_error(
+        KZG::Error,
+        "x contains duplicate value."
+      )
+    end
+
+    it "rejects a duplicate x that differs by the group order" do
+      x = [1, 1 + BLS::Curve::R]
+      expect { described_class.lagrange_interpolate(x, [2, 2]) }.to raise_error(
+        KZG::Error,
+        "x contains duplicate value."
+      )
+    end
+  end
+
   describe "#zero_poly" do
     it do
       x = [1, 2, 3]

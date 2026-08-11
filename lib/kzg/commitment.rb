@@ -11,6 +11,9 @@ module KZG
     def initialize(setting, polynomial)
       @setting = setting
       @polynomial = polynomial
+      # Seeded with the point at infinity so that the zero polynomial commits to it rather
+      # than to nil. compute_proof reaches here with an empty quotient whenever the
+      # polynomial is a constant, and that proof goes on to a pairing.
       @value =
         polynomial
           .coeffs
@@ -19,7 +22,7 @@ module KZG
             c = c.is_a?(BLS::Fr) ? c : BLS::Fr.new(c)
             c.value.zero? ? BLS::PointG1::ZERO : setting.g1_points[i] * c
           end
-          .inject(&:+)
+          .inject(BLS::PointG1::ZERO, &:+)
     end
 
     # Create commitment using coefficients.

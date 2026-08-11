@@ -99,6 +99,67 @@ RSpec.describe KZG::Commitment do
     end
   end
 
+  describe "degenerate inputs" do
+    it "reports a proof at infinity as invalid instead of raising" do
+      expect(
+        setting.valid_proof?(
+          commitment.value,
+          BLS::PointG1::ZERO,
+          17,
+          39_537_218_396_363_405_614
+        )
+      ).to be false
+    end
+
+    it "reports a commitment that cancels with [y] as invalid instead of raising" do
+      y = 39_537_218_396_363_405_614
+      proof17 = commitment.compute_proof(17)
+      # commit_point - [y] is the point at infinity here, so the left pairing degenerates.
+      expect(
+        setting.valid_proof?(
+          BLS::PointG1::BASE * BLS::Fr.new(y),
+          proof17,
+          17,
+          y
+        )
+      ).to be false
+    end
+
+    it "commits the zero polynomial to the point at infinity" do
+      expect(described_class.from_coeffs(setting, []).value).to eq(
+        BLS::PointG1::ZERO
+      )
+    end
+
+    it "proves a constant polynomial with the point at infinity" do
+      # The quotient of a constant is the zero polynomial, so the proof is [0] = O, and it
+      # verifies: the commitment is [7] and the claim f(17) = 7 is true for every x.
+      constant = described_class.from_coeffs(setting, [7])
+      proof = constant.compute_proof(17)
+      expect(proof).to eq(BLS::PointG1::ZERO)
+      expect(setting.valid_proof?(constant.value, proof, 17, 7)).to be true
+      expect(setting.valid_proof?(constant.value, proof, 17, 8)).to be false
+    end
+
+    it "reports a repeated x as an invalid multi proof instead of raising" do
+      x = [5431, 5431]
+      y = x.map { |i| commitment.polynomial.eval_at(i) }
+      multi_proof = commitment.compute_multi_proof([5431, 4499])
+      expect(
+        setting.valid_multi_proof?(commitment.value, multi_proof, x, y)
+      ).to be false
+    end
+
+    it "detects a repeated x that differs by the group order" do
+      x = [5431, 5431 + BLS::Curve::R]
+      y = x.map { |i| commitment.polynomial.eval_at(i) }
+      multi_proof = commitment.compute_multi_proof([5431, 4499])
+      expect(
+        setting.valid_multi_proof?(commitment.value, multi_proof, x, y)
+      ).to be false
+    end
+  end
+
   describe "#valid_multi_proof?" do
     it do
       max_degree_poly = BLS::Curve::R - 1
