@@ -95,6 +95,35 @@ y = [55, 9217, 280483]
 setting.valid_multi_proof?(commitment.value, multi_proof, x, y)
 ```
 
+#### Untrusted input
+
+`valid_proof?` and `valid_multi_proof?` answer `false` for anything they will not accept, so
+a commitment or a proof that arrives over the wire cannot turn into an exception. Both check
+that the points they are given are in the prime-order subgroup, which being on the curve does
+not imply and which proofs are forgeable without.
+
+What they cannot check is how `x` and `y` were spelled, because they never see it. `BLS::Fr`
+reduces modulo the group order, which is what makes `-6` and `r - 6` one element, and also
+what leaves `1` and `1 + BLS::Curve::R` as two encodings of a single claim: a proof for
+either verifies against the other. Decode field elements that arrive as bytes with
+`KZG.decode_field_element`, which refuses everything but the canonical 32 byte big endian
+form, in the same way `BLS::PointG1.from_hex` refuses a non-canonical point:
+
+```ruby
+x = KZG.decode_field_element(x_hex) # 32 bytes, big endian, no 0x prefix
+y = KZG.decode_field_element(y_hex) # raises KZG::Error if x_hex is not canonical
+commitment = BLS::PointG1.from_hex(commitment_hex)
+proof = BLS::PointG1.from_hex(proof_hex)
+
+setting.valid_proof?(commitment, proof, x, y)
+```
+
+The [EIP-4844 reference vectors for `verify_kzg_proof`][eip4844-vectors] are run against
+`valid_proof?` in the specs; that function verifies with the same pairing equation and reads
+nothing from the trusted setup but `[s]_2.`
+
+[eip4844-vectors]: https://github.com/ethereum/c-kzg-4844/tree/main/tests/verify_kzg_proof/kzg-mainnet
+
 ### Use as vector commitment
 
 When used as a Vector commitment, the value to be committed is encoded in a polynomial expression as the evaluated value of the polynomial.

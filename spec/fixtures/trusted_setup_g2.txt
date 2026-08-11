@@ -1,0 +1,9 @@
+# The G2 block of the EIP-4844 trusted setup, from ethereum/c-kzg-4844:
+#
+#   https://github.com/ethereum/c-kzg-4844/blob/main/src/trusted_setup.txt
+#
+# [1]_2 followed by [s]_2, which is all KZG::Setting#valid_proof? reads. In the source file
+# the 65 G2 points sit between the Lagrange and the monomial G1 blocks rather than at the
+# end, so they are the first two 192 character lines, not the last.
+93e02b6052719f607dacd3a088274f65596bd0d09920b61ab5da61bbdc7f5049334cf11213945d57e5ac7d055d042b7e024aa2b2f08f0a91260805272dc51051c6e47ad4fa403b02b4510b647ae3d1770bac0326a805bbefd48056c8c121bdb8
+b5bfd7dd8cdeb128843bc287230af38926187075cbfbefa81009a2ce615ac53d2914e5870cb452d2afaaab24f3499f72185cbfee53492714734429b7b38608e23926c911cceceac9a36851477ba4c60b087041de621000edc98edada20c1def2

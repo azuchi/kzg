@@ -12,7 +12,44 @@ module KZG
   autoload :Polynomial, "kzg/polynomial"
   autoload :Commitment, "kzg/commitment"
 
+  # Size of the canonical encoding of a field element, as used by EIP-4844 and its test
+  # vectors: 32 bytes, big endian.
+  FIELD_ELEMENT_BYTE_SIZE = 32
+  FIELD_ELEMENT_HEX =
+    /\A(?:[0-9a-fA-F]{2}){#{FIELD_ELEMENT_BYTE_SIZE}}\z/.freeze
+
   module_function
+
+  # Decode a field element from its canonical representation.
+  #
+  # BLS::Fr.new reduces whatever it is handed modulo the group order. That is the right
+  # answer for an element built in memory, where -6 and r - 6 are two ways of writing one
+  # element, and the wrong one for an element arriving as bytes: it leaves 1 and r + 1 as two
+  # spellings of a single claim, and a proof for either verifies against the other. Anything
+  # that deduplicates, indexes or compares by the encoding then sees two claims where there
+  # is one.
+  #
+  # This is the scalar counterpart of BLS::PointG1.from_hex, which refuses a non-canonical
+  # point for the same reason. Together they cover both halves of the wire format; neither
+  # KZG::Setting#valid_proof? nor BLS::Fr can, since neither is handed the encoding.
+  #
+  # @param [String] hex a field element, 32 bytes big endian in hex, with no 0x prefix.
+  # @return [BLS::Fr] the decoded field element.
+  # @raise [KZG::Error] Occur when +hex+ is not 32 bytes of hex digits, or encodes a value at
+  # or above the group order.
+  def decode_field_element(hex)
+    unless hex.is_a?(String) && hex.match?(FIELD_ELEMENT_HEX)
+      raise KZG::Error,
+            "Field element must be #{FIELD_ELEMENT_BYTE_SIZE} bytes in hex."
+    end
+
+    value = hex.to_i(16)
+    unless value < BLS::Curve::R
+      raise KZG::Error, "Field element must be less than the group order."
+    end
+
+    BLS::Fr.new(value)
+  end
 
   # Setup elements of elliptic curve from +secret+.
   # Note: Since the random secret must not be known to anyone,
