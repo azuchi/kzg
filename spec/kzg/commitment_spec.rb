@@ -208,6 +208,26 @@ RSpec.describe KZG::Commitment do
         setting.valid_multi_proof?(commitment.value, multi_proof, [], [])
       ).to be false
     end
+
+    it "rejects a multi proof the setup is too small to weigh" do
+      # z(x) is of degree x.length, so it takes one more G2 point than there are x: opening
+      # as many points as the setup has is already one too many.
+      small = KZG.setup_params(1_234_567_890, 4)
+      c = described_class.from_coeffs(small, [1, 2, 3])
+      opened = ->(x) do
+        [c.compute_multi_proof(x), x.map { |i| c.polynomial.eval_at(i) }]
+      end
+
+      proof3, y3 = opened.call([1, 2, 3])
+      expect(
+        small.valid_multi_proof?(c.value, proof3, [1, 2, 3], y3)
+      ).to be true
+
+      proof4, y4 = opened.call([1, 2, 3, 4])
+      expect(
+        small.valid_multi_proof?(c.value, proof4, [1, 2, 3, 4], y4)
+      ).to be false
+    end
   end
 
   describe "#valid_multi_proof?" do

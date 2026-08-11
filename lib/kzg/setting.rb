@@ -61,6 +61,13 @@ module KZG
       # Nothing is claimed over an empty set of points, and a y that does not pair up with an
       # x leaves the interpolation below indexing past the end of it.
       return false if x.empty? || x.length != y.length
+      # Both commitments below take one setup point per coefficient, and z(x) is of degree
+      # x.length, so it needs one G2 point more than there are x. A claim larger than that is
+      # one this setting cannot weigh, rather than one it has weighed and rejected, but it
+      # reaches here from whoever is being verified and so cannot raise either.
+      if x.length > g1_points.length || x.length >= g2_points.length
+        return false
+      end
 
       x = x.map { |v| v.is_a?(BLS::Fr) ? v.value : v }
       y = y.map { |v| v.is_a?(BLS::Fr) ? v.value : v }
