@@ -59,6 +59,27 @@ RSpec.describe KZG do
     end
   end
 
+  describe "#setup_params" do
+    it "rejects an n too small to verify with" do
+      [1, 0, -1, nil].each do |n|
+        expect { described_class.setup_params(11, n) }.to raise_error(
+          KZG::Error,
+          "n must be 2 or more."
+        )
+      end
+    end
+
+    it "rejects a secret that is a multiple of the group order" do
+      # Every point above [s^0] would be the point at infinity.
+      [0, BLS::Curve::R, BLS::Curve::R * 2].each do |secret|
+        expect { described_class.setup_params(secret, 4) }.to raise_error(
+          KZG::Error,
+          "secret must not be a multiple of the group order."
+        )
+      end
+    end
+  end
+
   describe "#setup" do
     it do
       secret = 11

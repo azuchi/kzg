@@ -55,12 +55,22 @@ module KZG
   # Note: Since the random secret must not be known to anyone,
   # this Trusted Setup usually needs to be performed using an MPC or similar.
   # @param [Integer] secret random secret.
-  # @param [Integer] n number of parameters.
+  # @param [Integer] n number of parameters. At least 2, since a setting needs [1]_2 and
+  # [s]_2 to check a proof against.
   # @return [KZG::Setting]
+  # @raise [KZG::Error] Occur when n is below 2, or when the secret reduces to zero.
   def setup_params(secret, n)
+    raise KZG::Error, "n must be 2 or more." unless n.is_a?(Integer) && n >= 2
+
+    s = BLS::Fr.new(secret)
+    # A secret of zero, or any multiple of the group order, leaves every point above [s^0] at
+    # infinity: a setup that commits to nothing but the constant term.
+    if s.zero?
+      raise KZG::Error, "secret must not be a multiple of the group order."
+    end
+
     s1 = Array.new(n)
     s2 = Array.new(n)
-    s = BLS::Fr.new(secret)
     s_pow = BLS::Fr::ONE
     n.times do |i|
       s1[i] = BLS::PointG1::BASE * s_pow

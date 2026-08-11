@@ -113,6 +113,11 @@ module KZG
       unless other.is_a?(Polynomial)
         raise ArgumentError, "multiply target must be Polynomial"
       end
+      # An empty coefficient list is the zero polynomial, and zero times anything is zero.
+      # Left to the loop below, an empty operand sizes the result at -1 when both are empty,
+      # and otherwise leaves it a row of nils, since the inner loop never runs to fill them.
+      return Polynomial.new([]) if coeffs.empty? || other.coeffs.empty?
+
       new_coeffs = Array.new(coeffs.length + other.coeffs.length - 1)
       coeffs.each.with_index do |a, i|
         other.coeffs.each.with_index do |b, j|

@@ -78,6 +78,16 @@ RSpec.describe KZG::Polynomial do
         expect(p1 * p2).to eq(described_class.new(v[:result]))
       end
     end
+
+    it "multiplies through the zero polynomial" do
+      # div returns an empty quotient whenever the divisor outranks the dividend, so a zero
+      # polynomial reaches here without anyone writing one out.
+      zero = described_class.new([7]) / described_class.new([-2, 1])
+      expect(zero.coeffs).to be_empty
+      expect((zero * described_class.new([1, 2])).coeffs).to be_empty
+      expect((described_class.new([1, 2]) * zero).coeffs).to be_empty
+      expect((zero * zero).coeffs).to be_empty
+    end
   end
 
   describe "#div" do
