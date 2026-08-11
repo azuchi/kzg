@@ -146,3 +146,25 @@ proof = commitment.compute_proof(3)
 # verify
 setting.valid_proof?(commitment.value, proof, 3, 9)
 ```
+
+## Side channels
+
+**Committing is not safe against an attacker who can measure it.** A commitment multiplies a
+setup point by each coefficient of the polynomial, and those coefficients are the very thing
+the commitment hides — the vector above among them. The multiplication underneath is
+[not constant time][bls-side-channels]: the scalar decides which precomputed point each
+window adds and so which memory is touched, point addition returns early on the identity, and
+Ruby's bignum arithmetic takes time that depends on its operands.
+
+A pure Ruby implementation cannot fix this, and neither can the library underneath. Treat
+committing as suitable where it cannot be observed. Verifying is fine either way, since it
+touches nothing secret.
+
+[bls-side-channels]: https://github.com/azuchi/bls12-381#side-channels
+
+## Threads
+
+Verifying from several threads gives the right answers. `valid_proof?` pairs against
+`BLS::PointG2::BASE`, which memoises its pairing coefficients on first use without a lock, so
+racing callers can each compute them; what is assigned is always a finished array, so the
+cost is the repeated work rather than a wrong result.
