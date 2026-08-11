@@ -128,10 +128,18 @@ module KZG
     # @param [KZG::Polynomial] other Other polynomial
     # @return [KZG::Polynomial] Divided polynomial
     # @return ArgumentError
+    # @raise [KZG::Error] Occur when +other+ has no non-zero leading coefficient to divide by.
     def div(other)
       unless other.is_a?(Polynomial)
         raise ArgumentError, "divide target must be Polynomial"
       end
+      # The long division below divides by this coefficient once per step. Zero has no
+      # inverse, and an empty divisor has no coefficient at all; neither denominator names a
+      # polynomial of any degree, so refuse both here rather than reach BLS::Fr#invert.
+      if other.coeffs.empty? || other.coeffs.last.value.zero?
+        raise KZG::Error, "divisor must have a non-zero leading coefficient."
+      end
+
       a = coeffs.dup
       a_pos = a.length - 1
       b_pos = other.coeffs.length - 1

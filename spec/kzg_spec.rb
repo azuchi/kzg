@@ -31,6 +31,34 @@ RSpec.describe KZG do
     end
   end
 
+  describe KZG::Setting do
+    let(:points) { KZG.setup_params(11, 3) }
+
+    it "rejects a non-array" do
+      expect { described_class.new(nil, points.g2_points) }.to raise_error(
+        KZG::Error,
+        "g1_points must be array."
+      )
+      expect { described_class.new(points.g1_points, nil) }.to raise_error(
+        KZG::Error,
+        "g2_points must be array."
+      )
+    end
+
+    it "rejects a setup with nothing to verify against" do
+      # valid_proof? pairs against g2_points[1], so one point is one short.
+      expect { described_class.new([], points.g2_points[0..0]) }.to raise_error(
+        KZG::Error,
+        "g2_points must have at least 2 elements."
+      )
+    end
+
+    it "is unequal to anything that is not a setting" do
+      expect(points == 42).to be false
+      expect(points == KZG.setup_params(11, 3)).to be true
+    end
+  end
+
   describe "#setup" do
     it do
       secret = 11

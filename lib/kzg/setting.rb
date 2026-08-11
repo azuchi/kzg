@@ -6,14 +6,24 @@ module KZG
     attr_reader :g1_points, :g2_points
 
     # @param [Array(BLS::PointG1)] g1_points
-    # @param [Array(BLS::PointG2)] g2_points
+    # @param [Array(BLS::PointG2)] g2_points at least [1]_2 and [s]_2, the two a proof is
+    # checked against.
+    # @raise [KZG::Error] Occur when either array holds something other than the points of
+    # its group, or when g2_points is too short to verify with.
     def initialize(g1_points, g2_points)
       raise KZG::Error, "g1_points must be array." unless g1_points.is_a?(Array)
+      raise KZG::Error, "g2_points must be array." unless g2_points.is_a?(Array)
       unless g1_points.all? { |g| g.is_a?(BLS::PointG1) }
         raise KZG::Error, "All elements of g1_points must be BLS::PointG1."
       end
       unless g2_points.all? { |g| g.is_a?(BLS::PointG2) }
         raise KZG::Error, "All elements of g2_points must be BLS::PointG2."
+      end
+      # valid_proof? reads g2_points[1], so a setting short of it can verify nothing. Refused
+      # here rather than at verification time, where it is a nil that has travelled some way
+      # from the setup that omitted it.
+      if g2_points.length < 2
+        raise KZG::Error, "g2_points must have at least 2 elements."
       end
 
       @g1_points = g1_points
@@ -21,6 +31,8 @@ module KZG
     end
 
     def ==(other)
+      return false unless other.is_a?(Setting)
+
       g1_points == other.g1_points && g2_points == other.g2_points
     end
 

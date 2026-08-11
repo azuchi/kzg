@@ -209,6 +209,20 @@ RSpec.describe KZG::Commitment do
       ).to be false
     end
 
+    it "rejects a polynomial longer than the setup, through either entry point" do
+      coeffs = Array.new(setting.g1_points.length + 1, 1)
+      message = "coeffs length is greater than the number of secret parameters."
+      expect { described_class.from_coeffs(setting, coeffs) }.to raise_error(
+        KZG::Error,
+        message
+      )
+      poly = KZG::Polynomial.new(coeffs)
+      expect { described_class.new(setting, poly) }.to raise_error(
+        KZG::Error,
+        message
+      )
+    end
+
     it "rejects a multi proof the setup is too small to weigh" do
       # z(x) is of degree x.length, so it takes one more G2 point than there are x: opening
       # as many points as the setup has is already one too many.

@@ -80,6 +80,21 @@ RSpec.describe KZG::Polynomial do
     end
   end
 
+  describe "#div" do
+    it "rejects a divisor with no non-zero leading coefficient" do
+      # [1, 0] spells 1 + 0x, whose leading coefficient is zero: BLS::Fr#invert refuses it,
+      # and the message it gives says nothing about polynomials.
+      [[1, 0], []].each do |divisor|
+        expect do
+          described_class.new([1, 2, 3]) / described_class.new(divisor)
+        end.to raise_error(
+          KZG::Error,
+          "divisor must have a non-zero leading coefficient."
+        )
+      end
+    end
+  end
+
   describe ".lagrange_interpolate" do
     it "rejects a duplicate x" do
       x = [1, 1]

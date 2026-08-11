@@ -8,7 +8,17 @@ module KZG
     # Create commitment
     # @param [KZG::Setting] setting
     # @param [KZG::Polynomial] polynomial
+    # @raise [KZG::Error] Occur when the polynomial has more coefficients than the setup has
+    # points to commit them with.
     def initialize(setting, polynomial)
+      # Checked here rather than only in from_coeffs, which is not the only way in: the
+      # verification path builds its interpolation straight through new, and a coefficient
+      # with no point to meet is otherwise a nil that fails as arithmetic.
+      if polynomial.coeffs.length > setting.g1_points.length
+        raise KZG::Error,
+              "coeffs length is greater than the number of secret parameters."
+      end
+
       @setting = setting
       @polynomial = polynomial
       # Seeded with the point at infinity so that the zero polynomial commits to it rather
@@ -28,11 +38,8 @@ module KZG
     # Create commitment using coefficients.
     # @param [KZG::Setting] setting
     # @param [Array(Integer | BLS::Fr)] coeffs Coefficients of polynomial equation.
+    # @raise [KZG::Error] Occur when there are more coefficients than setup points, as in new.
     def self.from_coeffs(setting, coeffs)
-      if coeffs.length > setting.g1_points.length
-        raise KZG::Error,
-              "coeffs length is greater than the number of secret parameters."
-      end
       Commitment.new(setting, KZG::Polynomial.new(coeffs))
     end
 
