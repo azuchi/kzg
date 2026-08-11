@@ -15,11 +15,16 @@ module KZG
     # @param [Array(Integer)] x The array of x coordinate. Must not contain the same value
     # twice: no polynomial passes through two different y at one x, and one that repeats an
     # (x, y) pair is under-determined either way.
-    # @param [Array(Integer)] y The array of y coordinate.
+    # @param [Array(Integer)] y The array of y coordinate. Must be as long as +x+.
     # @return [KZG::Polynomial]
-    # @raise [KZG::Error] Occur when x contains a duplicate value.
+    # @raise [KZG::Error] Occur when x contains a duplicate value, or x and y differ in
+    # length.
     def self.lagrange_interpolate(x, y)
       n = x.length
+      unless n == y.length
+        raise KZG::Error, "x and y must have the same length."
+      end
+
       x = x.map { |i| i.is_a?(BLS::Fr) ? i : BLS::Fr.new(i) }
       y = y.map { |i| i.is_a?(BLS::Fr) ? i : BLS::Fr.new(i) }
       # The product below runs over the differences between x[i] and every other x, so a
@@ -49,7 +54,10 @@ module KZG
     # Create polynomial from array of x coordinate like f(x) = (x - x0)(x - x1)...(x - xn)
     # @param [Array(Integer)] x An array of x coordinate.
     # @return [KZG::Polynomial]
+    # @raise [KZG::Error] Occur when x is empty, which names no roots to build from.
     def self.zero_poly(x)
+      raise KZG::Error, "x must not be empty." if x.empty?
+
       poleis =
         x.map { |v| Polynomial.new([BLS::Fr.new(v).negate, BLS::Fr::ONE]) }
       poleis[1..].inject(poleis.first) { |result, poly| result * poly }

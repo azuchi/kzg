@@ -160,6 +160,56 @@ RSpec.describe KZG::Commitment do
     end
   end
 
+  describe "input validation" do
+    let(:y17) { 39_537_218_396_363_405_614 }
+    let(:proof17) { commitment.compute_proof(17) }
+    # On the curve over Fp but outside the prime-order subgroup. E(Fp) is larger than G1 by
+    # the cofactor, so a small x lands outside G1 with overwhelming probability.
+    let(:outside_g1) do
+      rhs = (4**3 + BLS::Curve::B) % BLS::Curve::P
+      y = BLS.pow_mod(rhs, (BLS::Curve::P + 1) / 4, BLS::Curve::P)
+      BLS::PointG1.new(BLS::Fp.new(4), BLS::Fp.new(y), BLS::Fp::ONE)
+    end
+
+    it "builds a fixture that is on the curve but outside G1" do
+      expect { outside_g1.validate! }.not_to raise_error
+      expect(outside_g1.in_group?).to be false
+    end
+
+    it "rejects a commitment outside the prime-order subgroup" do
+      expect(setting.valid_proof?(outside_g1, proof17, 17, y17)).to be false
+    end
+
+    it "rejects a proof outside the prime-order subgroup" do
+      expect(
+        setting.valid_proof?(commitment.value, outside_g1, 17, y17)
+      ).to be false
+    end
+
+    it "rejects a point of the wrong type" do
+      expect(
+        setting.valid_proof?(commitment.value, BLS::PointG2::BASE, 17, y17)
+      ).to be false
+      expect(setting.valid_proof?("00" * 48, proof17, 17, y17)).to be false
+    end
+
+    it "rejects a multi proof whose x and y differ in length" do
+      x = [5431, 4499]
+      multi_proof = commitment.compute_multi_proof(x)
+      y = x.map { |i| commitment.polynomial.eval_at(i) }
+      expect(
+        setting.valid_multi_proof?(commitment.value, multi_proof, x, y[0..0])
+      ).to be false
+    end
+
+    it "rejects a multi proof over an empty x" do
+      multi_proof = commitment.compute_multi_proof([5431, 4499])
+      expect(
+        setting.valid_multi_proof?(commitment.value, multi_proof, [], [])
+      ).to be false
+    end
+  end
+
   describe "#valid_multi_proof?" do
     it do
       max_degree_poly = BLS::Curve::R - 1

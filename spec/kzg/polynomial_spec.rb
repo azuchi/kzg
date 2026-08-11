@@ -96,9 +96,22 @@ RSpec.describe KZG::Polynomial do
         "x contains duplicate value."
       )
     end
+
+    it "rejects x and y of differing length" do
+      expect do
+        described_class.lagrange_interpolate([1, 2], [3])
+      end.to raise_error(KZG::Error, "x and y must have the same length.")
+    end
   end
 
   describe "#zero_poly" do
+    it "rejects an empty x" do
+      expect { described_class.zero_poly([]) }.to raise_error(
+        KZG::Error,
+        "x must not be empty."
+      )
+    end
+
     it do
       x = [1, 2, 3]
       coeffs = described_class.zero_poly(x).coeffs

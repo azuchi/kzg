@@ -29,7 +29,10 @@ module KZG
     # @param [BLS::PointG1] proof
     # @param [Integer|BLS::Fr] x
     # @param [Integer|BLS::Fr] y
+    # @return [Boolean] verification result.
     def valid_proof?(commit_point, proof, x, y)
+      return false unless g1_element?(commit_point) && g1_element?(proof)
+
       x = x.is_a?(BLS::Fr) ? x : BLS::Fr.new(x)
       y = y.is_a?(BLS::Fr) ? y : BLS::Fr.new(y)
       xg2 = x.value.zero? ? BLS::PointG2::ZERO : BLS::PointG2::BASE * x
@@ -51,7 +54,14 @@ module KZG
     # @param [BLS::PointG1] proof
     # @param [Array(Integer|BLS::Fr)] x
     # @param [Array(Integer|BLS::Fr)] y
+    # @return [Boolean] verification result. A claim this method cannot interpolate through
+    # is a claim that does not verify, so a malformed x/y is false rather than an exception.
     def valid_multi_proof?(commit_point, proof, x, y)
+      return false unless g1_element?(commit_point) && g1_element?(proof)
+      # Nothing is claimed over an empty set of points, and a y that does not pair up with an
+      # x leaves the interpolation below indexing past the end of it.
+      return false if x.empty? || x.length != y.length
+
       x = x.map { |v| v.is_a?(BLS::Fr) ? v.value : v }
       y = y.map { |v| v.is_a?(BLS::Fr) ? v.value : v }
       # Interpolation through a repeated x is undefined, and lagrange_interpolate raises on
@@ -74,10 +84,35 @@ module KZG
           .with_index do |c, i|
             c.value.zero? ? BLS::PointG2::ZERO : g2_points[i] * c
           end
-          .inject(&:+)
+          .inject(BLS::PointG2::ZERO, &:+)
       rhs = BLS.partial_pairing(proof, z_commit)
       exp = (lhs * rhs).final_exponentiate
       exp == BLS::Fp12::ONE
+    end
+
+    private
+
+    # Whether +point+ is an element of G1, rather than merely a point on the curve over Fp.
+    #
+    # The subgroup check is what carries weight here. E(Fp) is bigger than the prime-order
+    # subgroup by the cofactor, and a point taken from the rest of it makes the pairing
+    # bilinear over a group the soundness argument never covered, which is what lets forged
+    # proofs through. BLS::PointG1.from_hex runs this check as of bls12-381 0.4.0, but only
+    # for callers that deserialize their points from hex; a commitment or a proof reaching
+    # this class by any other route has never been checked.
+    #
+    # The curve check has to come first: multiplying a point that satisfies no curve equation
+    # is meaningless, and its result landing on infinity would pass the subgroup check on an
+    # input that is not a point at all.
+    # @param [Object] point
+    # @return [Boolean]
+    def g1_element?(point)
+      return false unless point.is_a?(BLS::PointG1)
+
+      point.validate! # raises unless on the curve over Fp
+      point.in_group?
+    rescue BLS::PointError
+      false
     end
   end
 end
